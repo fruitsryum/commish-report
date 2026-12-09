@@ -107,6 +107,8 @@ Predictions follow Sleeper's projection favorite unless the writer gives a concr
 
 ## Setup
 
+**Which mode?** GitHub Actions needs no server and is free, but has no slash commands and posts within the hour. Always-on (a machine or Docker) adds slash commands and instant 🚫 vetoes, but something has to stay running.
+
 ### On GitHub Actions (scheduled mode, no server)
 
 This is how v0.1.0 runs: GitHub wakes the bot every hour, it posts whatever is due and exits.
