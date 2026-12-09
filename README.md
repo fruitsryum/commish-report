@@ -120,8 +120,16 @@ This is how v0.1.0 runs: GitHub wakes the bot every hour, it posts whatever is d
    git push -u origin bot-data
    git switch main
    ```
-3. **Make a Discord bot** in the Discord Developer Portal, with the permissions and intent listed under
-   **Discord** below, and invite it to your server.
+3. **Make a Discord bot** (Discord Developer Portal, discord.com/developers/applications):
+   1. **New Application**, name it (e.g. "The Commish").
+   2. **Bot** tab: **Reset Token** and copy it; that is `DISCORD_TOKEN`. Under **Privileged Gateway Intents**,
+      turn on **Message Content** so replies in the issue thread can be quoted.
+   3. **OAuth2 > URL Generator**: scopes `bot` and `applications.commands`; bot permissions View Channel, Send
+      Messages, Send Polls, Embed Links, Read Message History, Add Reactions, Create Public Threads and Send
+      Messages in Threads. Open the generated URL and add the bot to your server.
+   4. In Discord, turn on **Developer Mode** (User Settings > Advanced), then right-click to **Copy ID**: the
+      server (`DISCORD_GUILD_ID`), each league's channel (for `LEAGUES`) and each commissioner's user
+      (`COMMISSIONER_DISCORD_IDS`).
 4. **Add secrets** (Settings > Secrets and variables > Actions > Secrets): `DISCORD_TOKEN`, `DISCORD_GUILD_ID`,
    `COMMISSIONER_DISCORD_IDS` (comma-separated Discord user ids), and optionally `ANTHROPIC_API_KEY` for the
    written newsletter (set a spending cap on the key).
