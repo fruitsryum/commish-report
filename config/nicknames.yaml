@@ -1,0 +1,7 @@
+# What the newsletter calls each manager. Edit this file on GitHub (pencil icon), then commit.
+# Left blank, a manager keeps their Sleeper name. The key is Sleeper's user id: leave it alone.
+# In the always-on mode, /manager set in Discord overrides a name here.
+# Example (fake ids):
+managers:
+  "100000000000000001":   # example_user_one
+  "100000000000000002": "Sam"   # example_user_two

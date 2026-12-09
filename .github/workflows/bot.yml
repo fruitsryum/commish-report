@@ -1,0 +1,128 @@
+# The Commish Report, v0.1.0: the bot runs here, on a schedule. No server.
+#
+# Each run checks out the bot's memory (its database, on the `bot-data` branch), runs `python -m commish tick`
+# to post whatever is due, and commits the database back. Nothing stays connected to Discord between runs,
+# so there are no slash commands: the controls are this workflow's "Run workflow" button (below) and two
+# repo files/variables. See README "Running it".
+#
+# Settings live in Settings > Secrets and variables > Actions:
+#   secrets   DISCORD_TOKEN, DISCORD_GUILD_ID, COMMISSIONER_DISCORD_IDS, ANTHROPIC_API_KEY (later)
+#   variables LEAGUES (one line per league: name|sleeper_league_id|discord_channel_id|data_dir|last_place_title;
+#             the first league's data_dir is `data`), EDITIONS (default "weekly")
+# Manager names: config/nicknames.yaml.
+
+name: Bot
+
+on:
+  schedule:
+    # Every day, because game days move (Thanksgiving Eve, Christmas, a game pushed to Tuesday): each run reads
+    # Sleeper's schedule and posts only what is due, so a run with nothing due exits in about 30 seconds.
+    # Every hour: GitHub starts scheduled runs late or not at all (18 of 66 from 2026-11-26 to 2026-12-07, none
+    # during Tuesday 2026-12-01), so many tries are what make one land soon after 09:00 Eastern. About 720 of the
+    # 2,000 free minutes a month. If that is ever not enough, scripts/setup-timer.sh sets up an outside timer.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "tick = post whatever is due; publish = post now; correct = re-check stat corrections; preview = print to this log only"
+        type: choice
+        options: [tick, publish, correct, preview]
+        default: tick
+      week:
+        description: "Week number (blank = the latest finished week)"
+        required: false
+      force:
+        description: "publish only: post again, editing the existing messages in place"
+        type: boolean
+        default: false
+      league:
+        description: "Which league (its name in LEAGUES) publish, correct, preview and eye_test act on; blank = the first. tick does them all"
+        required: false
+      eye_test:
+        description: "Commissioner's eye test for that league's next weekly issue (stored before the action runs)"
+        required: false
+
+concurrency:
+  group: commish-bot   # one run at a time: two runs would race on the database
+  cancel-in-progress: false
+
+permissions:
+  contents: write      # to commit the database back to the bot-data branch
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:   # league, channel, data folder and last-place title are set per league in the Run step
+      NICKNAMES_FILE: config/nicknames.yaml
+      EDITIONS: ${{ vars.EDITIONS || 'weekly' }}
+      DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+      DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+      COMMISSIONER_DISCORD_IDS: ${{ secrets.COMMISSIONER_DISCORD_IDS }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the bot's memory
+        uses: actions/checkout@v4
+        with:
+          ref: bot-data
+          path: data
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install .
+
+      - name: Run
+        env:
+          ACTION: ${{ inputs.action || 'tick' }}
+          LEAGUE: ${{ inputs.league }}
+          WEEK: ${{ inputs.week }}
+          FORCE: ${{ inputs.force }}
+          EYE_TEST: ${{ inputs.eye_test }}
+          LEAGUES: ${{ vars.LEAGUES }}
+        run: |
+          # name | Sleeper league | Discord channel | data folder (its own memory) | last-place title (blank = default)
+          # One league per line of the LEAGUES variable, so no league or channel id lives in this file.
+          mapfile -t leagues < <(printf '%s\n' "$LEAGUES" | sed '/^[[:space:]]*$/d')
+          if [ "${#leagues[@]}" -eq 0 ]; then echo "Set the LEAGUES variable (see README)"; exit 1; fi
+          if [ -z "$LEAGUE" ]; then LEAGUE="${leagues[0]%%|*}"; fi
+          one() {
+            if [ -n "$EYE_TEST" ] && [ "$name" = "$LEAGUE" ]; then python -m commish eyetest set "$EYE_TEST"; fi
+            args=()
+            if [ -n "$WEEK" ]; then args+=(--week "$WEEK"); fi
+            case "$ACTION" in
+              tick)    python -m commish tick ;;
+              publish) if [ "$FORCE" = "true" ]; then args+=(--force); fi
+                       python -m commish publish "${args[@]}" ;;
+              correct) python -m commish correct "${args[@]}" ;;
+              preview) python -m commish preview "${args[@]}" ;;
+              *)       echo "unknown action $ACTION"; return 1 ;;
+            esac
+          }
+          status=0
+          for entry in "${leagues[@]}"; do
+            IFS='|' read -r name lid channel dir title <<< "$entry"
+            if [ "$ACTION" != tick ] && [ "$name" != "$LEAGUE" ]; then continue; fi
+            echo "::group::$name"
+            export SLEEPER_LEAGUE_ID="$lid" DISCORD_CHANNEL_ID="$channel" DATA_DIR="$dir"
+            if [ -n "$title" ]; then export LAST_PLACE_TITLE="$title"; else unset LAST_PLACE_TITLE; fi
+            one || status=1   # one league failing never stops the others
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Save the bot's memory
+        if: ${{ always() }}   # attempt counts and half-finished posts must be remembered even when a run fails
+        working-directory: data
+        run: |
+          git config user.name "commish-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+          else
+            git commit -q -m "Bot run ${GITHUB_RUN_NUMBER}: ${{ github.event_name }}"
+            git push
+          fi

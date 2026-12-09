@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commish"
+version = "0.1.0"
+description = "The Commish Report: a Sleeper fantasy league newsletter bot for Discord"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "anthropic>=1,<2",
+    "discord.py>=2.7,<3",
+    "aiohttp>=3.9",
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.15,<3",
+    "pyyaml>=6",
+    "tzdata",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "pytest-cov>=5"]
+
+[project.scripts]
+commish = "commish.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["commish*"]
+
+[tool.setuptools.package-data]
+commish = ["writer/*.md"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+# Keep pytest's temporary databases beside the repo rather than in the system temp folder, which on
+# Windows lives on C: and can be full while the drive holding this checkout has room to spare.
+# The path is relative to the repo, so it follows the checkout to whatever drive it sits on.
+addopts = "--basetemp=.pytest-tmp"
+
+[tool.coverage.run]
+branch = true
+source = ["commish"]
+
+[tool.coverage.report]
+# Lines and branches together. Raised from 82 to 90 on 2026-10-27; run with `pytest --cov`.
+fail_under = 90
+precision = 1
+show_missing = true

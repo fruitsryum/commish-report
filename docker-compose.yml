@@ -1,0 +1,28 @@
+services:
+  # Football league.
+  commish:
+    build: .
+    image: commish-report:latest
+    env_file: .env
+    environment:
+      - TZ=${TIMEZONE:-America/New_York}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    # Long-running bot (default). For a one-shot run instead:
+    #   docker compose run --rm commish publish
+    command: ["bot"]
+
+  # Basketball: a second copy with its own settings, Discord bot and database. Not started by a plain
+  # `docker compose up`: the bot does not read basketball yet and refuses a non-football league.
+  # Once it does: docker compose --profile basketball up -d
+  basketball:
+    image: commish-report:latest
+    profiles: ["basketball"]
+    env_file: .env.basketball
+    environment:
+      - TZ=${TIMEZONE:-America/New_York}
+    volumes:
+      - ./data-basketball:/app/data
+    restart: unless-stopped
+    command: ["bot"]
