@@ -63,7 +63,7 @@ The boxes:
 | **Re-check stat corrections now** | Action `correct`. It does the same as Thursday's automatic check. |
 | **Add the commissioner's eye test** | Action `tick`, and type your line in **eye_test**. It's printed word for word in next Tuesday's issue, labelled as the commissioner's. Run it again with new text to replace it. To remove it, ask whoever maintains the code. |
 | **Call a manager by their real name** | Open `config/nicknames.yaml` in the repo, click the pencil icon, and type the name after the colon on that manager's line, in quotes: `"100000000000000001": "Sam"   # example_user_one`. Leave the long number alone. Click **Commit changes**. The next issue uses it. |
-| **Rename the last-place line** | Go to **Settings → Secrets and variables → Actions → Variables**, then edit `LAST_PLACE_TITLE`. |
+| **Rename the last-place line** | Go to **Settings → Secrets and variables → Actions → Variables**, then edit the `LEAGUES` variable: the title is the last field of that league's line. |
 
 If the issue is ever late too often, `bash scripts/setup-timer.sh` sets up an outside timer that's always on
 time. It takes about 10 minutes and needs a free cron-job.org account.

@@ -21,7 +21,7 @@ registered in the server. The controls are:
 | To | Do this |
 |---|---|
 | Name a manager | Fill in their line in [config/nicknames.yaml](config/nicknames.yaml) on GitHub |
-| Name the last-place line | Repo variable `LAST_PLACE_TITLE` (Settings > Secrets and variables > Actions > Variables) |
+| Name the last-place line | The fifth field of that league's line in the `LEAGUES` variable (Settings > Secrets and variables > Actions > Variables) |
 | Add the eye test | Actions > Bot > Run workflow, fill in "eye_test" (action: tick stores it for next Tuesday) |
 | Post or re-post now | Run workflow with action `publish` (tick `force` to edit the posted issue in place) |
 | Re-check stat corrections | Run workflow with action `correct` |
@@ -106,6 +106,41 @@ Power rankings are 0.7 times all-play win percentage plus 0.3 times points-for r
 Predictions follow Sleeper's projection favorite unless the writer gives a concrete reason from the fact sheet for an upset. Bye-week starters count as zero, so a forgotten bye is a preview point, not missing data.
 
 ## Setup
+
+### On GitHub Actions (scheduled mode, no server)
+
+This is how v0.1.0 runs: GitHub wakes the bot every hour, it posts whatever is due and exits.
+
+1. **Copy the repo** (fork it, or push this code to a repo of your own). Actions in a new copy start disabled or
+   unconfigured; leave the Bot workflow off until step 6.
+2. **Create the memory branch** the workflow checks out and commits back to:
+   ```bash
+   git switch --orphan bot-data
+   git commit --allow-empty -m "Bot memory"
+   git push -u origin bot-data
+   git switch main
+   ```
+3. **Make a Discord bot** in the Discord Developer Portal, with the permissions and intent listed under
+   **Discord** below, and invite it to your server.
+4. **Add secrets** (Settings > Secrets and variables > Actions > Secrets): `DISCORD_TOKEN`, `DISCORD_GUILD_ID`,
+   `COMMISSIONER_DISCORD_IDS` (comma-separated Discord user ids), and optionally `ANTHROPIC_API_KEY` for the
+   written newsletter (set a spending cap on the key).
+5. **Add variables** (same page, Variables tab):
+   - `LEAGUES`: one line per league, `name|sleeper_league_id|discord_channel_id|data_dir|last_place_title`.
+     The first league's `data_dir` is `data`; give each other league its own, e.g. `data/leagues/second`.
+     Leave the title blank for the default.
+     ```
+     main|123456789012345678|987654321098765432|data|Sacko watch
+     second|223456789012345678|887654321098765432|data/leagues/second|
+     ```
+   - `EDITIONS` (optional): `weekly` by default; `weekly,wed,thu,fri,sat,sun` for the notebooks too.
+6. **Enable the Bot workflow** (Actions > Bot > Enable workflow), then try **Run workflow** with action
+   `preview`: it prints an issue in the run log and posts nothing. After that the hourly schedule takes over.
+
+Sleeper league ids are public to anyone who has them, so keep them in the `LEAGUES` variable rather than in
+the workflow file.
+
+### Locally, or always-on
 
 ```bash
 cp .env.example .env                       # Sleeper league id, Discord ids and token, Anthropic key
